@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `isHoliday`, `isBusinessDay`, `addBusinessDays` and `countBusinessDays`. They take `YYYYMMDD` numbers and throw a `RangeError` for a year with no published data yet, instead of counting it as all business days.
+
 ## [2.1.2] - 2026-10-03
 
 ### Changed

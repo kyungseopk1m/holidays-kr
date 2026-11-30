@@ -1,4 +1,11 @@
-import { holidays, clearCache } from "../src";
+import {
+  holidays,
+  clearCache,
+  isHoliday,
+  isBusinessDay,
+  addBusinessDays,
+  countBusinessDays,
+} from "../src";
 
 const ok = (data: Array<{ date: number; name: string }>) =>
   ({
@@ -330,5 +337,120 @@ describe("holidays — in-memory cache", () => {
     await holidays("2024");
 
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+const DATA: Record<string, Array<{ date: number; name: string }>> = {
+  "2026": [
+    { date: 20260101, name: "1월1일" },
+    { date: 20261003, name: "개천절" },
+    { date: 20261005, name: "대체공휴일(개천절)" },
+    { date: 20261009, name: "한글날" },
+    { date: 20261225, name: "기독탄신일" },
+  ],
+  "2027": [{ date: 20270101, name: "1월1일" }],
+};
+
+const fakeFetch = async (input: string | URL | Request) => {
+  const year = String(input).match(/\/(\d{4})\.json$/)?.[1] ?? "";
+  if (!DATA[year]) return { ok: false, status: 404 } as Response;
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ data: DATA[year] }),
+  } as Response;
+};
+
+describe("business days", () => {
+  let fetchSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    clearCache();
+    delete process.env.HOLIDAYS_KR_BASE_URL;
+    fetchSpy = jest.spyOn(global, "fetch").mockImplementation(fakeFetch);
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  it("isHoliday should match published holidays only", async () => {
+    await expect(isHoliday(20260101)).resolves.toBe(true);
+    await expect(isHoliday(20261005)).resolves.toBe(true);
+    await expect(isHoliday(20260102)).resolves.toBe(false);
+
+    await expect(isHoliday(20260103)).resolves.toBe(false);
+  });
+
+  it("isBusinessDay should exclude weekends and holidays", async () => {
+    await expect(isBusinessDay(20260102)).resolves.toBe(true);
+    await expect(isBusinessDay(20260103)).resolves.toBe(false);
+    await expect(isBusinessDay(20260104)).resolves.toBe(false);
+    await expect(isBusinessDay(20261009)).resolves.toBe(false);
+  });
+
+  it("should not fetch for weekends", async () => {
+    await expect(isBusinessDay(20280101)).resolves.toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("addBusinessDays should skip weekends and substitute holidays", async () => {
+    await expect(addBusinessDays(20261001, 1)).resolves.toBe(20261002);
+
+    await expect(addBusinessDays(20261002, 1)).resolves.toBe(20261006);
+    await expect(addBusinessDays(20261006, -1)).resolves.toBe(20261002);
+    await expect(addBusinessDays(20261008, 2)).resolves.toBe(20261013);
+  });
+
+  it("addBusinessDays should return the date unchanged when amount is 0", async () => {
+    await expect(addBusinessDays(20261003, 0)).resolves.toBe(20261003);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("addBusinessDays should cross into the next year", async () => {
+
+    await expect(addBusinessDays(20261231, 1)).resolves.toBe(20270104);
+    await expect(addBusinessDays(20270104, -1)).resolves.toBe(20261231);
+  });
+
+  it("countBusinessDays should include both ends", async () => {
+
+    await expect(countBusinessDays(20261001, 20261009)).resolves.toBe(5);
+    await expect(countBusinessDays(20261002, 20261002)).resolves.toBe(1);
+    await expect(countBusinessDays(20261003, 20261005)).resolves.toBe(0);
+  });
+
+  it("should throw on invalid dates and arguments", async () => {
+    await expect(isHoliday(20260230)).rejects.toThrow(RangeError);
+    await expect(isHoliday(20261301)).rejects.toThrow(RangeError);
+    await expect(isHoliday(2026010)).rejects.toThrow(RangeError);
+    await expect(isHoliday(20260101.5)).rejects.toThrow(RangeError);
+    await expect(addBusinessDays(20260102, 1.5)).rejects.toThrow(RangeError);
+    await expect(countBusinessDays(20261009, 20261001)).rejects.toThrow(
+      RangeError
+    );
+  });
+
+  it("should throw for years before 2004 and unpublished years", async () => {
+    await expect(isBusinessDay(20030102)).rejects.toThrow("before 2004");
+    await expect(isBusinessDay(20280103)).rejects.toThrow(
+      "Holiday data for 2028 is not published yet."
+    );
+    await expect(addBusinessDays(20271230, 2)).rejects.toThrow(
+      "not published yet"
+    );
+  });
+
+  it("should throw when the fetch fails", async () => {
+    fetchSpy.mockRejectedValueOnce(new Error("Network Error"));
+    await expect(isHoliday(20260101)).rejects.toThrow("Network Error");
+  });
+
+  it("should use options.baseUrl", async () => {
+    await isHoliday(20260101, { baseUrl: "https://example.test/h/" });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://example.test/h/2026.json",
+      expect.anything()
+    );
   });
 });

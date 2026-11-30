@@ -145,3 +145,109 @@ export const holidays = async (
         };
   }
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const toUtc = (date: number): number => {
+  const y = Math.floor(date / 10000);
+  const m = Math.floor(date / 100) % 100;
+  const d = date % 100;
+  const t = Date.UTC(y, m - 1, d);
+  const back = new Date(t);
+  if (
+    !Number.isInteger(date) ||
+    back.getUTCFullYear() !== y ||
+    back.getUTCMonth() !== m - 1 ||
+    back.getUTCDate() !== d
+  ) {
+    throw new RangeError(`Invalid date: ${date}. Use a YYYYMMDD number.`);
+  }
+  return t;
+};
+
+const fromUtc = (t: number): number => {
+  const d = new Date(t);
+  return (
+    d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()
+  );
+};
+
+const resolveContext = (options?: HolidaysOptions) =>
+  [
+    resolveBaseUrl(options?.baseUrl),
+    options?.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+  ] as const;
+
+const isHolidayAt = async (
+  t: number,
+  baseUrl: string,
+  signal: AbortSignal
+): Promise<boolean> => {
+  const date = fromUtc(t);
+  const year = Math.floor(date / 10000);
+  if (year < MIN_YEAR) {
+    throw new RangeError(`No holiday data before ${MIN_YEAR}.`);
+  }
+  const data = await fetchYear(baseUrl, year, signal);
+  if (data.length === 0) {
+    throw new RangeError(`Holiday data for ${year} is not published yet.`);
+  }
+  return data.some((h) => h.date === date);
+};
+
+const isBusinessDayAt = async (
+  t: number,
+  baseUrl: string,
+  signal: AbortSignal
+): Promise<boolean> => {
+  const weekday = new Date(t).getUTCDay();
+  if (weekday === 0 || weekday === 6) return false;
+  return !(await isHolidayAt(t, baseUrl, signal));
+};
+
+export const isHoliday = async (
+  date: number,
+  options?: HolidaysOptions
+): Promise<boolean> => isHolidayAt(toUtc(date), ...resolveContext(options));
+
+export const isBusinessDay = async (
+  date: number,
+  options?: HolidaysOptions
+): Promise<boolean> =>
+  isBusinessDayAt(toUtc(date), ...resolveContext(options));
+
+export const addBusinessDays = async (
+  date: number,
+  amount: number,
+  options?: HolidaysOptions
+): Promise<number> => {
+  if (!Number.isInteger(amount)) {
+    throw new RangeError(`amount must be an integer: ${amount}`);
+  }
+  const [baseUrl, signal] = resolveContext(options);
+  const step = Math.sign(amount) * DAY_MS;
+  let t = toUtc(date);
+  for (let left = Math.abs(amount); left > 0; ) {
+    t += step;
+    if (await isBusinessDayAt(t, baseUrl, signal)) left--;
+  }
+  return fromUtc(t);
+};
+
+export const countBusinessDays = async (
+  start: number,
+  end: number,
+  options?: HolidaysOptions
+): Promise<number> => {
+  const [baseUrl, signal] = resolveContext(options);
+  const from = toUtc(start);
+  const to = toUtc(end);
+  if (to < from) {
+    throw new RangeError("end must be on or after start.");
+  }
+  let count = 0;
+  for (let t = from; t <= to; t += DAY_MS) {
+    if (await isBusinessDayAt(t, baseUrl, signal)) count++;
+  }
+  return count;
+};

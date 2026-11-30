@@ -86,6 +86,26 @@ const result = await holidays("2025", undefined, {
 
 `baseUrl`은 `HOLIDAYS_KR_BASE_URL` 환경 변수로도 지정할 수 있고, 옵션 값이 우선합니다.
 
+### 영업일
+
+```typescript
+import {
+  isHoliday,
+  isBusinessDay,
+  addBusinessDays,
+  countBusinessDays,
+} from "@kyungseopk1m/holidays-kr";
+
+await isHoliday(20261009); // true
+await isBusinessDay(20261005); // false (대체공휴일)
+await addBusinessDays(20261002, 1); // 20261006
+await countBusinessDays(20261001, 20261009); // 5
+```
+
+날짜는 `YYYYMMDD` 숫자입니다. 토·일요일과 공휴일은 영업일이 아니고, `countBusinessDays`는 양 끝 날짜를 포함합니다. 마지막 인자는 `holidays()`의 옵션과 같습니다.
+
+`holidays()`와 달리 실패하면 예외를 던집니다. 데이터가 아직 없는 연도도 `RangeError`입니다.
+
 ### 캐시
 
 조회한 연도는 24시간 동안 메모리에 캐시됩니다. 데이터가 없는 연도도 같습니다. 비우려면 `clearCache()`를 호출합니다.
@@ -174,6 +194,26 @@ const result = await holidays("2025", undefined, {
 | `signal`  | Cancellation and timeout. Defaults to 10 seconds   |
 
 `baseUrl` can also be set through `HOLIDAYS_KR_BASE_URL`, and the option takes precedence.
+
+### Business days
+
+```typescript
+import {
+  isHoliday,
+  isBusinessDay,
+  addBusinessDays,
+  countBusinessDays,
+} from "@kyungseopk1m/holidays-kr";
+
+await isHoliday(20261009); // true
+await isBusinessDay(20261005); // false (substitute holiday)
+await addBusinessDays(20261002, 1); // 20261006
+await countBusinessDays(20261001, 20261009); // 5
+```
+
+Dates are `YYYYMMDD` numbers. Saturdays, Sundays and public holidays are not business days, and `countBusinessDays` includes both ends. The last argument takes the same options as `holidays()`.
+
+Unlike `holidays()`, these functions throw on failure. A year with no published data yet throws a `RangeError`.
 
 ### Caching
 
