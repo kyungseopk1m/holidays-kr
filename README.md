@@ -106,6 +106,17 @@ await countBusinessDays(20261001, 20261009); // 5
 
 `holidays()`와 달리 실패하면 예외를 던집니다. 데이터가 아직 없는 연도도 `RangeError`입니다.
 
+### 24절기·잡절
+
+```typescript
+import { solarTerms, sundryDays } from "@kyungseopk1m/holidays-kr";
+
+const terms = await solarTerms("2026"); // 입춘, 하지 등
+const days = await sundryDays("2026"); // 초복, 단오 등
+```
+
+인자와 반환 형태는 `holidays()`와 같고, `HOLIDAYS_KR_BASE_URL`은 적용되지 않습니다. 잡절 항목은 연도마다 다릅니다.
+
 ### 캐시
 
 조회한 연도는 24시간 동안 메모리에 캐시됩니다. 데이터가 없는 연도도 같습니다. 비우려면 `clearCache()`를 호출합니다.
@@ -214,6 +225,17 @@ await countBusinessDays(20261001, 20261009); // 5
 Dates are `YYYYMMDD` numbers. Saturdays, Sundays and public holidays are not business days, and `countBusinessDays` includes both ends. The last argument takes the same options as `holidays()`.
 
 Unlike `holidays()`, these functions throw on failure. A year with no published data yet throws a `RangeError`.
+
+### Solar terms and sundry days
+
+```typescript
+import { solarTerms, sundryDays } from "@kyungseopk1m/holidays-kr";
+
+const terms = await solarTerms("2026"); // 입춘, 하지, ...
+const days = await sundryDays("2026"); // 초복, 단오, ...
+```
+
+Arguments and return shape match `holidays()`. `HOLIDAYS_KR_BASE_URL` does not apply. The set of sundry days varies by year.
 
 ### Caching
 

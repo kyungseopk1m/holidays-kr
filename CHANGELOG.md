@@ -5,6 +5,7 @@
 ### Added
 
 - `isHoliday`, `isBusinessDay`, `addBusinessDays` and `countBusinessDays`. They take `YYYYMMDD` numbers and throw a `RangeError` for a year with no published data yet, instead of counting it as all business days.
+- `solarTerms` and `sundryDays` for the 24 solar terms and sundry days (초복, 단오, ...), with the same arguments and return shape as `holidays()`. `HOLIDAYS_KR_BASE_URL` does not apply to them.
 
 ## [2.1.2] - 2026-10-03
 

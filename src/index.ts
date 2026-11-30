@@ -12,7 +12,8 @@ export interface HolidaysOptions {
   signal?: AbortSignal;
 }
 
-const DEFAULT_BASE = "https://kdata.kxxseop.workers.dev/api/v1/holidays";
+const API_BASE = "https://kdata.kxxseop.workers.dev/api/v1";
+const DEFAULT_BASE = `${API_BASE}/holidays`;
 const TIMEOUT_MS = 10000;
 const MIN_YEAR = 2004;
 const MAX_YEAR_SPAN = 100;
@@ -23,9 +24,10 @@ const memoryCache = new Map<string, CacheEntry>();
 
 const cacheKey = (baseUrl: string, year: number) => `${baseUrl}::${year}`;
 
-const resolveBaseUrl = (override?: string): string => {
+const resolveBaseUrl = (override?: string, fallback?: string): string => {
   const raw =
     override ??
+    fallback ??
     (typeof process !== "undefined"
       ? process.env?.HOLIDAYS_KR_BASE_URL
       : undefined) ??
@@ -65,7 +67,8 @@ export const clearCache = (): void => {
   memoryCache.clear();
 };
 
-export const holidays = async (
+const query = async (
+  fallbackBaseUrl: string | undefined,
   year: string,
   year2?: string,
   options?: HolidaysOptions
@@ -114,7 +117,7 @@ export const holidays = async (
   }
 
   try {
-    const baseUrl = resolveBaseUrl(options?.baseUrl);
+    const baseUrl = resolveBaseUrl(options?.baseUrl, fallbackBaseUrl);
     const start = yearNum;
     const end = year2Num ?? yearNum;
     const signal = options?.signal ?? AbortSignal.timeout(TIMEOUT_MS);
@@ -145,6 +148,26 @@ export const holidays = async (
         };
   }
 };
+
+export const holidays = (
+  year: string,
+  year2?: string,
+  options?: HolidaysOptions
+): Promise<HolidayResponse> => query(undefined, year, year2, options);
+
+export const solarTerms = (
+  year: string,
+  year2?: string,
+  options?: HolidaysOptions
+): Promise<HolidayResponse> =>
+  query(`${API_BASE}/solar-terms`, year, year2, options);
+
+export const sundryDays = (
+  year: string,
+  year2?: string,
+  options?: HolidaysOptions
+): Promise<HolidayResponse> =>
+  query(`${API_BASE}/sundry-days`, year, year2, options);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

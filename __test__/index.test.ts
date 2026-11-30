@@ -1,6 +1,8 @@
 import {
   holidays,
   clearCache,
+  solarTerms,
+  sundryDays,
   isHoliday,
   isBusinessDay,
   addBusinessDays,
@@ -337,6 +339,81 @@ describe("holidays — in-memory cache", () => {
     await holidays("2024");
 
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("solarTerms and sundryDays", () => {
+  const API = "https://kdata.kxxseop.workers.dev/api/v1";
+  let fetchSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    clearCache();
+    delete process.env.HOLIDAYS_KR_BASE_URL;
+    fetchSpy = jest.spyOn(global, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  it("should fetch each dataset from its own endpoint", async () => {
+    fetchSpy.mockResolvedValue(ok([{ date: 20260204, name: "입춘" }]));
+
+    await holidays("2026");
+    await solarTerms("2026");
+    await sundryDays("2026");
+
+    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+      `${API}/holidays/2026.json`,
+      `${API}/solar-terms/2026.json`,
+      `${API}/sundry-days/2026.json`,
+    ]);
+  });
+
+  it("should return data in the same shape as holidays", async () => {
+    const items = [
+      { date: 20260715, name: "초복" },
+      { date: 20260725, name: "중복" },
+    ];
+    fetchSpy.mockResolvedValueOnce(ok(items));
+
+    const result = await sundryDays("2026");
+    expect(result).toEqual({ success: true, message: "Success", data: items });
+  });
+
+  it("should not use HOLIDAYS_KR_BASE_URL", async () => {
+    process.env.HOLIDAYS_KR_BASE_URL = "https://env-mirror.example.com/api";
+    fetchSpy.mockResolvedValueOnce(ok([]));
+
+    await solarTerms("2026");
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${API}/solar-terms/2026.json`,
+      expect.any(Object)
+    );
+  });
+
+  it("should use options.baseUrl when provided", async () => {
+    fetchSpy.mockResolvedValueOnce(ok([]));
+
+    await solarTerms("2026", undefined, {
+      baseUrl: "https://my-mirror.example.com/terms/",
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://my-mirror.example.com/terms/2026.json",
+      expect.any(Object)
+    );
+  });
+
+  it("should validate years like holidays", async () => {
+    const result = await solarTerms("2003");
+    expect(result).toEqual({
+      success: false,
+      message: "Invalid input range. We provide data from 2004 onwards.",
+      data: [],
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 
