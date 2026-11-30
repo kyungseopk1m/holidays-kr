@@ -67,7 +67,7 @@ interface example {
 }
 ```
 
-데이터가 아직 없는 연도(예: 2년 후)는 `success: true`, `data: []` 로 반환됩니다.
+데이터가 아직 없는 연도(예: 2년 후)는 `success: true`, `data: []`로 반환됩니다.
 
 ### 옵션
 
@@ -84,7 +84,7 @@ const result = await holidays("2025", undefined, {
 | `baseUrl` | 데이터 출처. 기본값은 내장 엔드포인트       |
 | `signal`  | 요청 취소와 타임아웃. 기본값은 10초         |
 
-`baseUrl`은 `HOLIDAYS_KR_BASE_URL` 환경 변수로도 지정할 수 있고, 옵션 값이 우선합니다.
+`baseUrl`은 `HOLIDAYS_KR_BASE_URL` 환경 변수로도 지정할 수 있고, 옵션값이 우선합니다.
 
 ### 영업일
 
@@ -102,9 +102,9 @@ await addBusinessDays(20261002, 1); // 20261006
 await countBusinessDays(20261001, 20261009); // 5
 ```
 
-날짜는 `YYYYMMDD` 숫자입니다. 토·일요일과 공휴일은 영업일이 아니고, `countBusinessDays`는 양 끝 날짜를 포함합니다. 마지막 인자는 `holidays()`의 옵션과 같습니다.
+날짜는 `YYYYMMDD` 형식의 숫자로 주고받습니다. 토·일요일과 공휴일은 영업일에서 제외합니다. `countBusinessDays`는 시작일과 종료일을 모두 셉니다. 마지막 인자로 `holidays()`와 같은 옵션을 받습니다.
 
-`holidays()`와 달리 실패하면 예외를 던집니다. 데이터가 아직 없는 연도도 `RangeError`입니다.
+`holidays()`와 달리 실패하면 예외를 던집니다. 데이터가 아직 없는 연도의 날짜를 넣으면 `RangeError`가 발생합니다.
 
 ### 24절기·잡절
 
@@ -115,7 +115,7 @@ const terms = await solarTerms("2026"); // 입춘, 하지 등
 const days = await sundryDays("2026"); // 초복, 단오 등
 ```
 
-인자와 반환 형태는 `holidays()`와 같고, `HOLIDAYS_KR_BASE_URL`은 적용되지 않습니다. 잡절 항목은 연도마다 다릅니다.
+인자와 반환 형태는 `holidays()`와 같습니다. 단, `HOLIDAYS_KR_BASE_URL`은 적용되지 않습니다. 잡절 항목은 연도마다 구성이 다릅니다.
 
 ### 캐시
 
